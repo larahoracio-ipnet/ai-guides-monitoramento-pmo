@@ -74,7 +74,10 @@ def login():
         flash("Usuário ou senha inválidos.","error")
     body="""<div style="max-width:390px;margin:12vh auto;background:white;padding:30px;border:1px solid #e9e5ef;border-radius:15px"><h2>AI Guides | PMO</h2><p class=muted>Acesso restrito à equipe de monitoramento.</p><form method=post><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Usuário</label><input name=username required><label>Senha</label><input name=password type=password required><p><button class=btn>Entrar</button></p></form></div>"""
     return render_template_string("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><style>"+BASE.split("<style>")[1].split("</style>")[0]+"</style>"+body)
-@app.route("/brand-logo")\ndef brand_logo(): return send_from_directory(app.root_path, "staticipnet-logo.webp.png")\n\n@app.route("/logout")
+@app.route("/brand-logo")
+def brand_logo(): return send_from_directory(app.root_path, "staticipnet-logo.webp.png")
+
+@app.route("/logout")
 def logout(): session.clear(); return redirect(url_for("login"))
 
 @app.route("/")

@@ -1,0 +1,167 @@
+import os
+from datetime import date, datetime
+from functools import wraps
+from flask import Flask, request, redirect, url_for, session, flash, render_template_string, abort
+from flask_sqlalchemy import SQLAlchemy
+from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import check_password_hash
+
+app = Flask(__name__)
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "local-only-change-before-deploy")
+url = os.getenv("DATABASE_URL", "sqlite:///local.db")
+if url.startswith("postgres://"): url = url.replace("postgres://", "postgresql://", 1)
+app.config["SQLALCHEMY_DATABASE_URI"] = url
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = bool(os.getenv("RENDER"))
+db = SQLAlchemy(app)
+csrf = CSRFProtect(app)
+
+NAMES = ["Gabriel Calixto","Simone Fernandes","Marcelo Negreiros","Rodrigo Melo","Camila Medeiros","Fabricio Barbosa","Ana Paula Matos","Juliana Silva Rheinaimer","Dominnique Saba","Wainer Marques","Sandra Mara"]
+
+class GP(db.Model):
+    id=db.Column(db.Integer,primary_key=True); name=db.Column(db.String(140),unique=True,nullable=False); active=db.Column(db.Boolean,default=True)
+    monitoramentos=db.relationship("Monitoramento",backref="gp",cascade="all,delete-orphan")
+class Monitoramento(db.Model):
+    id=db.Column(db.Integer,primary_key=True); gp_id=db.Column(db.Integer,db.ForeignKey("gp.id"),nullable=False)
+    data=db.Column(db.Date,default=date.today,nullable=False); mes=db.Column(db.String(20),nullable=False)
+    reuniao=db.Column(db.String(30),default="Realizado"); utilizacao=db.Column(db.String(30),default="A verificar"); aderencia=db.Column(db.String(40),default="A verificar"); observacoes=db.Column(db.Text,default="")
+    projetos=db.relationship("Projeto",backref="monitoramento",cascade="all,delete-orphan")
+    feedbacks=db.relationship("Feedback",backref="monitoramento",cascade="all,delete-orphan")
+class Projeto(db.Model):
+    id=db.Column(db.Integer,primary_key=True); monitoramento_id=db.Column(db.Integer,db.ForeignKey("monitoramento.id"),nullable=False)
+    nome=db.Column(db.String(180),nullable=False); cliente=db.Column(db.String(180),default=""); conversa=db.Column(db.String(30),default="A verificar")
+    contexto=db.Column(db.String(40),default="A verificar"); prompts=db.Column(db.String(40),default="A verificar"); aplicacao=db.Column(db.String(40),default="A verificar"); validacao=db.Column(db.String(40),default="A verificar"); evidencia=db.Column(db.Text,default="")
+class Feedback(db.Model):
+    id=db.Column(db.Integer,primary_key=True); monitoramento_id=db.Column(db.Integer,db.ForeignKey("monitoramento.id"),nullable=False)
+    relato=db.Column(db.Text,default=""); dificuldades=db.Column(db.Text,default=""); sugestoes=db.Column(db.Text,default=""); acao=db.Column(db.Text,default="")
+    responsavel=db.Column(db.String(140),default=""); prazo=db.Column(db.Date,nullable=True); status=db.Column(db.String(30),default="Não necessária")
+
+def users():
+    out={}
+    for key,label in [("LARA","PMO"),("LUCIANO","Liderança PMO")]:
+        u=os.getenv(key+"_USERNAME","").strip(); p=os.getenv(key+"_PASSWORD","")
+        if u and p: out[u]=(p,label)
+    return out
+def auth(fn):
+    @wraps(fn)
+    def inner(*a,**k):
+        if not session.get("user"): return redirect(url_for("login"))
+        return fn(*a,**k)
+    return inner
+with app.app_context():
+    db.create_all()
+    if GP.query.count()==0:
+        db.session.add_all([GP(name=n) for n in NAMES]); db.session.commit()
+
+BASE = """
+<!doctype html><html lang=pt-br><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1">
+<title>AI Guides | Monitoramento PMO</title><style>
+:root{--p:#68469b;--ink:#282238;--muted:#777184;--line:#e9e5ef;--bg:#f8f7fa}*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px Arial,sans-serif;color:var(--ink)}a{color:inherit;text-decoration:none}.shell{display:flex;min-height:100vh}.side{width:235px;background:#241d35;color:white;padding:25px 16px;display:flex;flex-direction:column}.brand{font-size:19px;font-weight:bold;margin:4px 8px 40px}.brand small{display:block;font-size:9px;letter-spacing:1.5px;color:#c8bbda;margin-top:5px}.side nav a{display:block;padding:13px;border-radius:9px;color:#d5cddd;margin:5px 0}.side nav a:hover{background:#403453;color:white}.user{margin-top:auto;border-top:1px solid #50455f;padding-top:15px;font-size:12px}.main{padding:30px 38px;flex:1;max-width:1500px}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:25px}.top h1{font-size:27px;margin:5px 0}.eyebrow{font-size:10px;letter-spacing:1.3px;color:#92899f;font-weight:bold}.btn{display:inline-block;border:0;border-radius:8px;background:var(--p);color:white;padding:11px 15px;font-weight:bold;cursor:pointer}.btn.alt{background:#eee9f5;color:#5d477e}.btn.danger{background:#fff0f0;color:#9d4550}.panel,.stat,.card,.form{background:white;border:1px solid var(--line);border-radius:13px;padding:20px;margin-bottom:16px}.hero{background:linear-gradient(110deg,#332449,#7756a5);border-radius:15px;padding:26px;color:white;margin-bottom:22px}.hero h2{margin:8px 0}.hero p{color:#e1d8ed}.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}.stat span,.stat small{display:block;color:var(--muted)}.stat strong{font-size:30px;display:block;margin:8px 0}.stat small{font-size:11px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px}.section{display:flex;justify-content:space-between;align-items:center;margin:25px 0 14px}.muted{color:var(--muted)}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:12px;border-bottom:1px solid var(--line);font-size:12px}th{color:#92899f;font-size:10px;text-transform:uppercase}input,select,textarea{width:100%;padding:11px;border:1px solid #ddd7e6;border-radius:7px;font:14px Arial;background:white}label{display:block;font-weight:bold;font-size:12px;margin:14px 0 7px}.form{max-width:900px;padding:25px}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.full{grid-column:1/-1}.actions{display:flex;justify-content:flex-end;gap:8px;margin-top:22px}.flash{padding:12px;border-radius:8px;background:#eaf6f0;color:#247454;margin-bottom:14px}.flash.error{background:#fff0f0;color:#9d4550}.empty{padding:30px;text-align:center;color:var(--muted)}.gpgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.gpcard{display:flex;align-items:center;gap:12px;background:white;border:1px solid var(--line);padding:15px;border-radius:10px}.avatar{width:38px;height:38px;border-radius:10px;background:#eee8f6;color:var(--p);display:grid;place-items:center;font-weight:bold}.gpcard small{display:block;color:var(--muted);margin-top:4px}.pill{background:#f1edf7;color:#674b90;padding:5px 9px;border-radius:20px;font-size:10px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px}.project{border:1px solid var(--line);border-radius:10px;padding:15px;margin:10px 0}.project h3{margin:5px 0}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.preserve{white-space:pre-wrap;line-height:1.5}.back{color:var(--p);font-weight:bold;display:inline-block;margin-bottom:15px}footer{color:#aaa3b1;font-size:10px;margin-top:25px}@media(max-width:850px){.side{width:180px}.main{padding:20px}.stats{grid-template-columns:1fr 1fr}.gpgrid{grid-template-columns:1fr 1fr}}@media(max-width:620px){.shell{display:block}.side{width:auto}.side nav{display:flex;overflow:auto}.side nav a{white-space:nowrap}.user{display:none}.main{padding:15px}.top{align-items:flex-start;gap:10px}.top h1{font-size:20px}.grid,.fields,.two{grid-template-columns:1fr}.full{grid-column:auto}.gpgrid{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}}
+</style>
+{% if session.get('user') %}<div class=shell><aside class=side><div class=brand>AI Guides<small>MONITORAMENTO PMO</small></div><nav><a href="{{url_for('home')}}">▦ &nbsp; Visão geral</a><a href="{{url_for('gps')}}">♙ &nbsp; GPs</a><a href="{{url_for('monitoramentos')}}">▤ &nbsp; Monitoramentos</a><a href="{{url_for('indicadores')}}">⌁ &nbsp; Indicadores</a></nav><div class=user>{{session.get('user')}} · {{session.get('label')}}<br><a href="{{url_for('logout')}}">Sair</a></div></aside><main class=main><div class=top><div><span class=eyebrow>PMO · ADOÇÃO E ADERÊNCIA</span><h1>{{title}}</h1></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}<footer>AI Guides · Monitoramento PMO · Ambiente interno</footer></main></div>{% else %}{% block public %}{% endblock %}{% endif %}</html>
+"""
+def page(title, body, **ctx):
+    return render_template_string(BASE.replace("{% block content %}{% endblock %}", body).replace("{% block public %}{% endblock %}", ""), title=title, **ctx)
+
+@app.route("/login",methods=["GET","POST"])
+def login():
+    if request.method=="POST":
+        u=request.form.get("username","").strip(); p=request.form.get("password",""); user=users().get(u)
+        if user and (p==user[0] or check_password_hash(user[0],p)):
+            session["user"]=u; session["label"]=user[1]; return redirect(url_for("home"))
+        flash("Usuário ou senha inválidos.","error")
+    body="""<div style="max-width:390px;margin:12vh auto;background:white;padding:30px;border:1px solid #e9e5ef;border-radius:15px"><h2>AI Guides | PMO</h2><p class=muted>Acesso restrito à equipe de monitoramento.</p><form method=post><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><label>Usuário</label><input name=username required><label>Senha</label><input name=password type=password required><p><button class=btn>Entrar</button></p></form></div>"""
+    return render_template_string("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><style>"+BASE.split("<style>")[1].split("</style>")[0]+"</style>"+body)
+@app.route("/logout")
+def logout(): session.clear(); return redirect(url_for("login"))
+
+@app.route("/")
+@auth
+def home():
+    month=date.today().strftime("%m/%Y"); rows=Monitoramento.query.filter_by(mes=month).all()
+    body="""<section class=hero><span class=eyebrow style=color:#d9c8ee>PAINEL DE ACOMPANHAMENTO</span><h2>Monitoramento da adoção do AI Guides</h2><p>Registre demonstrações, feedbacks e acompanhe a evolução mensal.</p></section>
+    <div class=stats><div class=stat><span>GPs ativos</span><strong>{{n}}</strong><small>Base de acompanhamento</small></div><div class=stat><span>GPs acompanhados</span><strong>{{distinct}}</strong><small>Reuniões realizadas em {{month}}</small></div><div class=stat><span>Projetos apresentados</span><strong>{{projects}}</strong><small>Exemplos registrados</small></div><div class=stat><span>Ações em aberto</span><strong>{{actions}}</strong><small>Pendentes ou em andamento</small></div></div>
+    <div class=grid><section class=panel><h3>Resumo de {{month}}</h3><p class=muted>Uso confirmado: <b>{{usage}}</b> de {{count}} registros</p><p class=muted>Aderência confirmada: <b>{{adh}}</b> de {{count}} registros</p><p class=muted>Registros não verificados não são contabilizados como confirmação.</p></section><section class=panel><h3>Acesso rápido</h3><p><a class=back href="{{url_for('novo')}}">＋ Registrar monitoramento</a></p><p><a class=back href="{{url_for('gps')}}">Consultar histórico dos GPs</a></p><p><a class=back href="{{url_for('indicadores')}}">Ver indicadores consolidados</a></p></section></div>
+    <section class=panel><h3>Últimos monitoramentos</h3>{% if recent %}<table><tr><th>GP</th><th>Data</th><th>Mês</th><th>Uso</th><th></th></tr>{% for m in recent %}<tr><td>{{m.gp.name}}</td><td>{{m.data.strftime('%d/%m/%Y')}}</td><td>{{m.mes}}</td><td>{{m.utilizacao}}</td><td><a class=back href="{{url_for('detalhe',mid=m.id)}}">Abrir →</a></td></tr>{% endfor %}</table>{% else %}<div class=empty>Nenhum monitoramento registrado ainda.</div>{% endif %}</section>"""
+    return page("Visão geral",body,n=GP.query.filter_by(active=True).count(),distinct=len({m.gp_id for m in rows if m.reuniao=="Realizado"}),projects=Projeto.query.count(),actions=Feedback.query.filter(Feedback.status.in_(["Pendente","Em andamento"])).count(),month=month,usage=sum(m.utilizacao=="Sim" for m in rows),adh=sum(m.aderencia=="Sim" for m in rows),count=len(rows),recent=Monitoramento.query.order_by(Monitoramento.data.desc()).limit(7).all())
+
+@app.route("/gps")
+@auth
+def gps():
+    body="""<div class=section><div><h2>Gerentes de projetos</h2><p class=muted>Cadastro inicial dos GPs monitorados pelo PMO.</p></div><span class=pill>{{gps|length}} cadastrados</span></div><div class=gpgrid>{% for g in gps %}<a class=gpcard href="{{url_for('gp_detail',gid=g.id)}}"><span class=avatar>{{g.name.split()[0][0]}}{{g.name.split()[-1][0]}}</span><span><b>{{g.name}}</b><small>{{g.monitoramentos|length}} acompanhamento(s)</small></span></a>{% endfor %}</div>"""
+    return page("GPs",body,gps=GP.query.order_by(GP.name).all())
+
+@app.route("/gps/<int:gid>")
+@auth
+def gp_detail(gid):
+    g=GP.query.get_or_404(gid); body="""<a class=back href="{{url_for('gps')}}">← Voltar para GPs</a><section class=panel><h2>{{g.name}}</h2><p class=muted>Histórico individual de monitoramento</p></section><div class=section><h2>Histórico</h2><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% for m in history %}<a class=card style=display:block href="{{url_for('detalhe',mid=m.id)}}"><b>{{m.mes}}</b> · {{m.data.strftime('%d/%m/%Y')}}<p class=muted>{{m.projetos|length}} projeto(s) · AI Guides: {{m.utilizacao}}</p></a>{% else %}<div class=empty>Este GP ainda não possui monitoramentos.</div>{% endfor %}"""
+    return page(g.name,body,g=g,history=Monitoramento.query.filter_by(gp_id=gid).order_by(Monitoramento.data.desc()).all())
+
+@app.route("/monitoramentos")
+@auth
+def monitoramentos():
+    rows=Monitoramento.query.order_by(Monitoramento.data.desc()).all()
+    body="""<div class=section><div><h2>Histórico de monitoramentos</h2><p class=muted>Um registro mensal por GP, com um ou mais projetos apresentados.</p></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div><section class=panel>{% if rows %}<table><tr><th>GP</th><th>Data</th><th>Referência</th><th>Projetos</th><th>Utilização</th><th>Aderência</th><th></th></tr>{% for m in rows %}<tr><td>{{m.gp.name}}</td><td>{{m.data.strftime('%d/%m/%Y')}}</td><td>{{m.mes}}</td><td>{{m.projetos|length}}</td><td>{{m.utilizacao}}</td><td>{{m.aderencia}}</td><td><a class=back href="{{url_for('detalhe',mid=m.id)}}">Abrir</a></td></tr>{% endfor %}</table>{% else %}<div class=empty>Nenhum registro cadastrado.</div>{% endif %}</section>"""
+    return page("Monitoramentos",body,rows=rows)
+
+@app.route("/monitoramentos/novo",methods=["GET","POST"])
+@auth
+def novo():
+    gps=GP.query.filter_by(active=True).order_by(GP.name).all()
+    if request.method=="POST":
+        d=datetime.strptime(request.form["data"],"%Y-%m-%d").date(); mes=request.form.get("mes") or d.strftime("%m/%Y")
+        m=Monitoramento(gp_id=int(request.form["gp_id"]),data=d,mes=mes,reuniao=request.form["reuniao"],utilizacao=request.form["utilizacao"],aderencia=request.form["aderencia"],observacoes=request.form.get("observacoes",""))
+        db.session.add(m); db.session.commit(); flash("Monitoramento criado. Inclua os projetos apresentados e o feedback."); return redirect(url_for("detalhe",mid=m.id))
+    body="""<form method=post class=form><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span class=eyebrow>REGISTRO MENSAL</span><h2>Novo monitoramento</h2><div class=fields><div><label>GP *</label><select name=gp_id required>{% for g in gps %}<option value={{g.id}}>{{g.name}}</option>{% endfor %}</select></div><div><label>Data *</label><input type=date name=data required value="{{today}}"></div><div><label>Mês de referência *</label><input name=mes placeholder="Ex.: 12/2026" value="{{month}}" required></div><div><label>Status da reunião</label><select name=reuniao>{% for x in ['Realizado','Agendado','Reagendado','Não realizado'] %}<option>{{x}}</option>{% endfor %}</select></div><div><label>Está utilizando AI Guides?</label><select name=utilizacao>{% for x in ['A verificar','Sim','Parcialmente','Não'] %}<option>{{x}}</option>{% endfor %}</select></div><div><label>Segue o fluxo padrão?</label><select name=aderencia>{% for x in ['A verificar','Sim','Parcialmente','Não','Não foi possível verificar'] %}<option>{{x}}</option>{% endfor %}</select></div><div class=full><label>Observações gerais do PMO</label><textarea name=observacoes rows=4></textarea></div></div><p class=actions><a class="btn alt" href="{{url_for('monitoramentos')}}">Cancelar</a><button class=btn>Salvar e continuar</button></p></form>"""
+    return page("Novo monitoramento",body,gps=gps,today=date.today().isoformat(),month=date.today().strftime("%m/%Y"))
+
+@app.route("/monitoramentos/<int:mid>")
+@auth
+def detalhe(mid):
+    m=Monitoramento.query.get_or_404(mid); f=m.feedbacks[0] if m.feedbacks else None
+    body="""<a class=back href="{{url_for('monitoramentos')}}">← Voltar</a><section class=panel><div class=row><div><span class=eyebrow>{{m.mes}}</span><h2>{{m.gp.name}}</h2><p class=muted>{{m.data.strftime('%d/%m/%Y')}} · {{m.reuniao}}</p></div><span class=pill>Uso: {{m.utilizacao}}</span></div><p>Aderência ao fluxo: <b>{{m.aderencia}}</b></p><p class=preserve>{{m.observacoes}}</p></section>
+    <section class=panel><div class=row><div><h2>Projetos apresentados</h2><p class=muted>Registre apenas os exemplos que o GP escolheu demonstrar.</p></div><a class=btn href="{{url_for('projeto_novo',mid=m.id)}}">＋ Adicionar projeto</a></div>{% for p in m.projetos %}<article class=project><div class=row><div><span class=eyebrow>PROJETO DEMONSTRADO</span><h3>{{p.nome}}</h3><small>{{p.cliente or 'Cliente não informado'}}</small></div><span class=pill>{{p.conversa}} conversa Gemini</span></div><div class=two><p>Contextualização: <b>{{p.contexto}}</b></p><p>Prompts: <b>{{p.prompts}}</b></p><p>Aplicação: <b>{{p.aplicacao}}</b></p><p>Validação: <b>{{p.validacao}}</b></p></div><p class=preserve>{{p.evidencia}}</p><form method=post action="{{url_for('projeto_excluir',pid=p.id)}}" onsubmit="return confirm('Excluir projeto?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger">Remover projeto</button></form></article>{% else %}<div class=empty>Nenhum projeto incluído.</div>{% endfor %}</section>
+    <section class=panel><div class=row><h2>Feedback e ações do PMO</h2><a class="btn alt" href="{{url_for('feedback',mid=m.id)}}">{{'Editar feedback' if f else '＋ Registrar feedback'}}</a></div>{% if f %}<div class=two><div><label>Feedback do GP</label><p class=preserve>{{f.relato}}</p></div><div><label>Dificuldades</label><p class=preserve>{{f.dificuldades}}</p></div><div><label>Sugestões</label><p class=preserve>{{f.sugestoes}}</p></div><div><label>Ação do PMO</label><p class=preserve>{{f.acao}}</p><small>{{f.responsavel}} · {{f.status}}</small></div></div>{% else %}<p class=muted>Sem feedback registrado.</p>{% endif %}</section>
+    <form method=post action="{{url_for('excluir',mid=m.id)}}" onsubmit="return confirm('Excluir este monitoramento e todos os dados associados?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn danger">Excluir monitoramento</button></form>"""
+    return page("Detalhe do monitoramento",body,m=m,f=f)
+
+@app.route("/monitoramentos/<int:mid>/projeto",methods=["GET","POST"])
+@auth
+def projeto_novo(mid):
+    m=Monitoramento.query.get_or_404(mid)
+    if request.method=="POST":
+        p=Projeto(monitoramento=m,nome=request.form["nome"].strip(),cliente=request.form.get("cliente",""),conversa=request.form["conversa"],contexto=request.form["contexto"],prompts=request.form["prompts"],aplicacao=request.form["aplicacao"],validacao=request.form["validacao"],evidencia=request.form.get("evidencia",""))
+        db.session.add(p); db.session.commit(); flash("Projeto apresentado registrado."); return redirect(url_for("detalhe",mid=mid))
+    body="""<form method=post class=form><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h2>Projeto apresentado</h2><p class=muted>{{m.gp.name}} · {{m.mes}}</p><div class=fields><div><label>Nome do projeto *</label><input name=nome required></div><div><label>Cliente (opcional)</label><input name=cliente></div>{% for name,label in [('conversa','Demonstrou conversa Gemini?'),('contexto','Contextualização'),('prompts','Prompts padronizados'),('aplicacao','Aplicação no projeto'),('validacao','Validação das respostas da IA')] %}<div><label>{{label}}</label><select name={{name}}>{% for x in (['A verificar','Sim','Parcialmente','Não'] if name=='conversa' else ['A verificar','Seguindo o padrão','Utilização parcial','Não está utilizando','Não se aplica']) %}<option>{{x}}</option>{% endfor %}</select></div>{% endfor %}<div class=full><label>Evidências e observações</label><textarea name=evidencia rows=5></textarea></div></div><p class=actions><a class="btn alt" href="{{url_for('detalhe',mid=m.id)}}">Cancelar</a><button class=btn>Salvar projeto</button></p></form>"""
+    return page("Projeto apresentado",body,m=m)
+@app.route("/projetos/<int:pid>/excluir",methods=["POST"])
+@auth
+def projeto_excluir(pid):
+    p=Projeto.query.get_or_404(pid); mid=p.monitoramento_id; db.session.delete(p); db.session.commit(); flash("Projeto removido."); return redirect(url_for("detalhe",mid=mid))
+@app.route("/monitoramentos/<int:mid>/feedback",methods=["GET","POST"])
+@auth
+def feedback(mid):
+    m=Monitoramento.query.get_or_404(mid); f=m.feedbacks[0] if m.feedbacks else None
+    if request.method=="POST":
+        if not f: f=Feedback(monitoramento=m); db.session.add(f)
+        f.relato=request.form.get("relato",""); f.dificuldades=request.form.get("dificuldades",""); f.sugestoes=request.form.get("sugestoes",""); f.acao=request.form.get("acao",""); f.responsavel=request.form.get("responsavel",""); f.status=request.form.get("status","Não necessária")
+        prazo=request.form.get("prazo"); f.prazo=datetime.strptime(prazo,"%Y-%m-%d").date() if prazo else None
+        db.session.commit(); flash("Feedback salvo."); return redirect(url_for("detalhe",mid=mid))
+    body="""<form method=post class=form><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><h2>Feedback de {{m.gp.name}}</h2><p class=muted>{{m.mes}}</p><label>Feedback do GP</label><textarea name=relato rows=3>{{f.relato if f else ''}}</textarea><label>Dificuldades identificadas</label><textarea name=dificuldades rows=3>{{f.dificuldades if f else ''}}</textarea><label>Sugestões do GP</label><textarea name=sugestoes rows=3>{{f.sugestoes if f else ''}}</textarea><label>Ação ou apoio do PMO</label><textarea name=acao rows=3>{{f.acao if f else ''}}</textarea><div class=fields><div><label>Responsável</label><input name=responsavel value="{{f.responsavel if f else ''}}"></div><div><label>Prazo</label><input type=date name=prazo value="{{f.prazo.isoformat() if f and f.prazo else ''}}"></div><div><label>Status da ação</label><select name=status>{% for x in ['Não necessária','Pendente','Em andamento','Concluída'] %}<option {% if f and f.status==x %}selected{% endif %}>{{x}}</option>{% endfor %}</select></div></div><p class=actions><a class="btn alt" href="{{url_for('detalhe',mid=m.id)}}">Cancelar</a><button class=btn>Salvar feedback</button></p></form>"""
+    return page("Feedback e ações",body,m=m,f=f)
+@app.route("/monitoramentos/<int:mid>/excluir",methods=["POST"])
+@auth
+def excluir(mid):
+    m=Monitoramento.query.get_or_404(mid); db.session.delete(m); db.session.commit(); flash("Monitoramento excluído."); return redirect(url_for("monitoramentos"))
+@app.route("/indicadores")
+@auth
+def indicadores():
+    rows=Monitoramento.query.order_by(Monitoramento.data.desc()).all(); projects=Projeto.query.all()
+    body="""<div class=section><div><h2>Indicadores de adoção</h2><p class=muted>Consolidação dos registros; não representa avaliação de desempenho individual.</p></div></div><div class=stats><div class=stat><span>Monitoramentos</span><strong>{{rows|length}}</strong><small>Todos os períodos</small></div><div class=stat><span>Projetos apresentados</span><strong>{{projects|length}}</strong><small>Evidências demonstradas</small></div><div class=stat><span>Uso confirmado</span><strong>{{rows|selectattr('utilizacao','equalto','Sim')|list|length}}</strong><small>Registros marcados Sim</small></div><div class=stat><span>Aderência confirmada</span><strong>{{rows|selectattr('aderencia','equalto','Sim')|list|length}}</strong><small>Registros marcados Sim</small></div></div><section class=panel><h2>Projetos apresentados</h2>{% if projects %}<table><tr><th>Projeto</th><th>GP</th><th>Mês</th><th>Conversa Gemini</th><th>Aplicação</th></tr>{% for p in projects %}<tr><td>{{p.nome}}</td><td>{{p.monitoramento.gp.name}}</td><td>{{p.monitoramento.mes}}</td><td>{{p.conversa}}</td><td>{{p.aplicacao}}</td></tr>{% endfor %}</table>{% else %}<div class=empty>Os projetos aparecerão aqui quando forem registrados.</div>{% endif %}</section>"""
+    return page("Indicadores",body,rows=rows,projects=projects)
+@app.route("/health")
+def health(): return {"status":"ok"}
+
+if __name__=="__main__": app.run(host="0.0.0.0",port=int(os.getenv("PORT",5000)))

@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: ai-guides-monitoramento-pmo
+    runtime: python
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app
+    healthCheckPath: /health
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: LARA_USERNAME
+        sync: false
+      - key: LARA_PASSWORD
+        sync: false
+      - key: LUCIANO_USERNAME
+        sync: false
+      - key: LUCIANO_PASSWORD
+        sync: false

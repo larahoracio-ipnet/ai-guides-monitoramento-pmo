@@ -150,6 +150,45 @@ BASE = """
 .form-actions .btn{min-width:145px;text-align:center;padding:12px 17px}
 .form-actions .btn.alt{background:#f0ebf3;color:#594967;box-shadow:none}
 @media(max-width:700px){.form-heading{padding:22px 19px}.form-section{padding:20px 19px}.fields{grid-template-columns:1fr}.form-actions{padding:16px 19px;flex-wrap:wrap}.form-actions .btn{flex:1}}
+
+
+/* Tela de monitoramentos: visualização limpa e hierarquia de informação */
+:root{--bg:#f7f6f8}
+.main{background:#f7f6f8!important}
+.monitor-list{width:100%;max-width:1320px}
+.monitor-list-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:30px 0 20px}
+.monitor-list-heading h2{font-size:21px;line-height:1.25;margin:7px 0 6px;color:#29232f}
+.monitor-list-heading p{margin:0;color:#77717d;font-size:13px;line-height:1.5}
+.record-count{display:inline-flex;align-items:center;white-space:nowrap;border:1px solid #e8dced;background:#f3eaf7;color:#7100a8;padding:8px 13px;border-radius:30px;font-size:11px;font-weight:700}
+.monitor-table-wrap{background:#fff;border:1px solid #e9e4eb;border-radius:15px;overflow-x:auto;box-shadow:0 5px 20px #21142a08}
+.monitor-table{width:100%;min-width:790px;border-collapse:separate;border-spacing:0;text-align:left}
+.monitor-table thead th{background:#fbfafc;color:#766b7d;font-size:10px;font-weight:800;letter-spacing:.65px;padding:17px 18px;border-bottom:1px solid #ece7ef;white-space:nowrap}
+.monitor-table thead th:first-child{padding-left:23px}
+.monitor-table tbody td{padding:17px 18px;border-bottom:1px solid #f0edf2;color:#4b4350;font-size:12px;vertical-align:middle}
+.monitor-table tbody tr:last-child td{border-bottom:0}
+.monitor-table tbody tr{transition:background .15s ease}
+.monitor-table tbody tr:hover{background:#fcf9fd}
+.monitor-table tbody td:first-child{padding-left:23px}
+.gp-name{display:block;color:#302737;font-size:13px;font-weight:700}
+.row-caption{display:block;margin-top:4px;color:#a19aa5;font-size:10px}
+.cell-primary{color:#4c4351;font-weight:600;font-variant-numeric:tabular-nums}
+.month-tag{display:inline-block;padding:6px 9px;background:#f5f0f7;border-radius:6px;color:#6f3987;font-size:11px;font-weight:700}
+.project-count{display:inline-grid;place-items:center;min-width:27px;height:27px;padding:0 7px;background:#f1edf4;border-radius:8px;color:#55435f;font-weight:700}
+.status-pill{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 10px;border-radius:30px;font-size:10px;font-weight:700}
+.status-pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.status-pill.yes{background:#eef7e4;color:#4f8016}
+.status-pill.partial{background:#f5eefa;color:#8545a1}
+.status-pill.no{background:#fceeee;color:#a54f55}
+.status-pill.pending{background:#f1eff3;color:#77717d}
+.action-cell{text-align:right;white-space:nowrap;padding-right:22px!important}
+.detail-link{display:inline-flex;align-items:center;gap:8px;color:#7100a8;font-size:11px;font-weight:800;padding:8px 11px;border-radius:8px;transition:background .15s ease}
+.detail-link:hover{background:#f4eafa}
+.detail-link span{font-size:15px}
+.empty-state{background:#fff;border:1px dashed #dcd1e2;border-radius:15px;padding:48px 20px;text-align:center}
+.empty-mark{width:40px;height:40px;margin:0 auto 13px;display:grid;place-items:center;background:#f2e9f6;border-radius:12px;color:#7100a8;font-size:22px}
+.empty-state h3{margin:0 0 7px;color:#302737;font-size:16px}
+.empty-state p{margin:0 0 18px;color:#817987;font-size:12px}
+@media(max-width:700px){.monitor-list-heading{align-items:flex-start;flex-direction:column;margin-top:20px}.record-count{align-self:flex-start}.monitor-table-wrap{border-radius:12px}}
 </style>
 {% if session.get('user') %}<div class=shell><aside class=side><div class=brand><img src="{{url_for('brand_logo')}}" alt="IPNET by Vivo" class=brand-logo-img><small>AI GUIDES · MONITORAMENTO PMO</small></div><nav><a class="{{ 'active' if request.endpoint == 'home' else '' }}" href="{{url_for('home')}}">Visão geral</a><a class="{{ 'active' if request.endpoint in ['gps','gp_detail'] else '' }}" href="{{url_for('gps')}}">GPs</a><a class="{{ 'active' if request.endpoint in ['monitoramentos','novo','detalhe','projeto_novo','feedback'] else '' }}" href="{{url_for('monitoramentos')}}">Monitoramentos</a><a class="{{ 'active' if request.endpoint == 'indicadores' else '' }}" href="{{url_for('indicadores')}}">Indicadores</a><a class="{{ 'active' if request.endpoint == 'produtividade' else '' }}" href="{{url_for('produtividade')}}">Produtividade</a></nav><div class=user>{{session.get('user')}} · {{session.get('label')}}<br><a href="{{url_for('logout')}}">Sair</a></div></aside><main class=main><div class=top><div><span class=eyebrow>PMO · ADOÇÃO E ADERÊNCIA</span><h1>{{title}}</h1></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}<footer>AI Guides · Monitoramento PMO · Ambiente interno</footer></main></div>{% else %}{% block public %}{% endblock %}{% endif %}</html>
 """
@@ -217,7 +256,7 @@ def gp_detail(gid):
 @auth
 def monitoramentos():
     rows=Monitoramento.query.order_by(Monitoramento.data.desc()).all()
-    body="""<div class=section><div><h2>Histórico de monitoramentos</h2><p class=muted>Um registro mensal por GP, com um ou mais projetos apresentados.</p></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div><section class=panel>{% if rows %}<table><tr><th>GP</th><th>Data</th><th>Referência</th><th>Projetos</th><th>Utilização</th><th>Aderência</th><th></th></tr>{% for m in rows %}<tr><td>{{m.gp.name}}</td><td>{{m.data.strftime('%d/%m/%Y')}}</td><td>{{m.mes}}</td><td>{{m.projetos|length}}</td><td>{{m.utilizacao}}</td><td>{{m.aderencia}}</td><td><a class=back href="{{url_for('detalhe',mid=m.id)}}">Abrir</a></td></tr>{% endfor %}</table>{% else %}<div class=empty>Nenhum registro cadastrado.</div>{% endif %}</section>"""
+    body="""<section class=monitor-list><div class=monitor-list-heading><div><span class=eyebrow>ACOMPANHAMENTO CONTÍNUO</span><h2>Histórico de monitoramentos</h2><p>Consulte os acompanhamentos realizados e acompanhe a evolução de cada GP.</p></div><span class=record-count>{{rows|length}} registro(s)</span></div>{% if rows %}<div class=monitor-table-wrap><table class=monitor-table><thead><tr><th>Gerente de projetos</th><th>Data</th><th>Mês de referência</th><th>Projetos</th><th>Utilização dos guias</th><th>Aderência</th><th></th></tr></thead><tbody>{% for m in rows %}<tr><td><strong class=gp-name>{{m.gp.name}}</strong><small class=row-caption>Gerente de projetos</small></td><td><span class=cell-primary>{{m.data.strftime('%d/%m/%Y')}}</span></td><td><span class=month-tag>{{m.mes}}</span></td><td><span class=project-count>{{m.projetos|length}}</span></td><td><span class="status-pill {{'yes' if m.utilizacao=='Sim' else 'partial' if m.utilizacao=='Parcialmente' else 'no' if m.utilizacao=='Não' else 'pending'}}">{{m.utilizacao}}</span></td><td><span class="status-pill {{'yes' if m.aderencia=='Sim' else 'partial' if m.aderencia=='Parcialmente' else 'no' if m.aderencia=='Não' else 'pending'}}">{{m.aderencia}}</span></td><td class=action-cell><a class=detail-link href="{{url_for('detalhe',mid=m.id)}}">Ver detalhes <span>→</span></a></td></tr>{% endfor %}</tbody></table></div>{% else %}<div class=empty-state><div class=empty-mark>＋</div><h3>Nenhum monitoramento registrado</h3><p>Quando você cadastrar o primeiro acompanhamento, ele aparecerá aqui.</p><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% endif %}</section>"""
     return page("Monitoramentos",body,rows=rows)
 
 @app.route("/monitoramentos/novo",methods=["GET","POST"])

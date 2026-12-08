@@ -33,6 +33,16 @@ class Projeto(db.Model):
     id=db.Column(db.Integer,primary_key=True); monitoramento_id=db.Column(db.Integer,db.ForeignKey("monitoramento.id"),nullable=False)
     nome=db.Column(db.String(180),nullable=False); cliente=db.Column(db.String(180),default=""); conversa=db.Column(db.String(30),default="A verificar")
     contexto=db.Column(db.String(40),default="A verificar"); prompts=db.Column(db.String(40),default="A verificar"); aplicacao=db.Column(db.String(40),default="A verificar"); validacao=db.Column(db.String(40),default="A verificar"); evidencia=db.Column(db.Text,default="")
+class GanhoProdutividade(db.Model):
+    id=db.Column(db.Integer,primary_key=True)
+    gp_id=db.Column(db.Integer,db.ForeignKey("gp.id"),nullable=True)
+    atividade=db.Column(db.String(180),nullable=False)
+    minutos_antes=db.Column(db.Integer,nullable=False)
+    minutos_depois=db.Column(db.Integer,nullable=False)
+    data=db.Column(db.Date,default=date.today,nullable=False)
+    observacao=db.Column(db.Text,default="")
+    gp=db.relationship("GP",backref="ganhos_produtividade")
+
 class Feedback(db.Model):
     id=db.Column(db.Integer,primary_key=True); monitoramento_id=db.Column(db.Integer,db.ForeignKey("monitoramento.id"),nullable=False)
     relato=db.Column(db.Text,default=""); dificuldades=db.Column(db.Text,default=""); sugestoes=db.Column(db.Text,default=""); acao=db.Column(db.Text,default="")
@@ -87,8 +97,32 @@ BASE = """
 .adoption-fill{background:linear-gradient(90deg,#75b900,#a3e52b)}
 .adoption-fill.partial{background:linear-gradient(90deg,#7100a8,#b66bd0)}
 @media(max-width:800px){.side{width:190px;min-width:190px;padding:18px 11px}.brand-logo-img{width:116px;max-width:116px}.main{padding:22px 18px}}
+
+/* Navegação minimalista e painel de produtividade */
+.side{background:linear-gradient(160deg,#17131b 0%,#281333 58%,#351342 100%);color:#f7f3fa;border-right:1px solid #452552;box-shadow:5px 0 22px #17101d18;padding:24px 16px;position:relative}
+.side:before{content:"";position:absolute;left:0;top:0;width:4px;height:100%;background:linear-gradient(180deg,#91d500,#660099 65%,transparent)}
+.brand{margin:2px 5px 36px}
+.brand-logo-img{width:112px;max-width:112px;height:auto;margin:0 0 15px;background:transparent;padding:0;border:0;border-radius:0}
+.brand small{color:#cdbbd6;font-size:9px;letter-spacing:1.3px;line-height:1.6}
+.side nav{gap:7px;margin-top:0}
+.side nav a{display:flex;align-items:center;min-height:44px;padding:11px 13px;border:1px solid transparent;border-radius:8px;color:#e9e1ed;font-size:14px;font-weight:550;letter-spacing:.1px}
+.side nav a:hover{background:#ffffff12;color:#fff;border-color:#ffffff16;box-shadow:none;transform:none}
+.user{color:#cdbbd6;border-top:1px solid #ffffff20}
+.user a{color:#a4df38}
+.main{background:linear-gradient(135deg,#f8f6f9 0%,#f1edf4 100%)}
+.productivity-grid{display:grid;grid-template-columns:minmax(230px,300px) 1fr;gap:22px;align-items:center}
+.donut{width:190px;height:190px;border-radius:50%;margin:8px auto;background:conic-gradient(#91d500 0 var(--saved),#7100a8 var(--saved) 100%);display:grid;place-items:center;position:relative}
+.donut:after{content:"";position:absolute;width:126px;height:126px;background:#fff;border-radius:50%}
+.donut-center{z-index:1;text-align:center}
+.donut-center strong{display:block;font-size:26px;color:#660099}
+.donut-center span{font-size:11px;color:#77717d}
+.metric-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #eee8f1}
+.metric-row:last-child{border:0}
+.legend-line{display:flex;align-items:center;gap:8px;font-size:12px;color:#62586a;margin:8px 0}
+.legend-swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
+@media(max-width:800px){.productivity-grid{grid-template-columns:1fr}.donut{width:160px;height:160px}.donut:after{width:106px;height:106px}}
 </style>
-{% if session.get('user') %}<div class=shell><aside class=side><div class=brand><img src="{{url_for('brand_logo')}}" alt="IPNET by Vivo" class=brand-logo-img><small>AI GUIDES · MONITORAMENTO PMO</small></div><nav><a href="{{url_for('home')}}">▦ &nbsp; Visão geral</a><a href="{{url_for('gps')}}">♙ &nbsp; GPs</a><a href="{{url_for('monitoramentos')}}">▤ &nbsp; Monitoramentos</a><a href="{{url_for('indicadores')}}">⌁ &nbsp; Indicadores</a></nav><div class=user>{{session.get('user')}} · {{session.get('label')}}<br><a href="{{url_for('logout')}}">Sair</a></div></aside><main class=main><div class=top><div><span class=eyebrow>PMO · ADOÇÃO E ADERÊNCIA</span><h1>{{title}}</h1></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}<footer>AI Guides · Monitoramento PMO · Ambiente interno</footer></main></div>{% else %}{% block public %}{% endblock %}{% endif %}</html>
+{% if session.get('user') %}<div class=shell><aside class=side><div class=brand><img src="{{url_for('brand_logo')}}" alt="IPNET by Vivo" class=brand-logo-img><small>AI GUIDES · MONITORAMENTO PMO</small></div><nav><a href="{{url_for('home')}}">Visão geral</a><a href="{{url_for('gps')}}">GPs</a><a href="{{url_for('monitoramentos')}}">Monitoramentos</a><a href="{{url_for('indicadores')}}">Indicadores</a><a href="{{url_for('produtividade')}}">Produtividade</a></nav><div class=user>{{session.get('user')}} · {{session.get('label')}}<br><a href="{{url_for('logout')}}">Sair</a></div></aside><main class=main><div class=top><div><span class=eyebrow>PMO · ADOÇÃO E ADERÊNCIA</span><h1>{{title}}</h1></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}<footer>AI Guides · Monitoramento PMO · Ambiente interno</footer></main></div>{% else %}{% block public %}{% endblock %}{% endif %}</html>
 """
 def page(title, body, **ctx):
     return render_template_string(BASE.replace("{% block content %}{% endblock %}", body).replace("{% block public %}{% endblock %}", ""), title=title, **ctx)
@@ -114,7 +148,7 @@ def home():
     month=date.today().strftime("%m/%Y"); rows=Monitoramento.query.filter_by(mes=month).all()
     body="""<section class=hero><span class=eyebrow style=color:#d9c8ee>PAINEL DE ACOMPANHAMENTO</span><h2>Monitoramento da adoção do AI Guides</h2><p>Registre demonstrações, feedbacks e acompanhe a evolução mensal.</p></section>
     <div class=stats><div class=stat><span>GPs ativos</span><strong>{{n}}</strong><small>Base de acompanhamento</small></div><div class=stat><span>GPs acompanhados</span><strong>{{distinct}}</strong><small>Reuniões realizadas em {{month}}</small></div><div class=stat><span>Projetos apresentados</span><strong>{{projects}}</strong><small>Exemplos registrados</small></div><div class=stat><span>Ações em aberto</span><strong>{{actions}}</strong><small>Pendentes ou em andamento</small></div></div>
-    <section class=panel><h3>Resumo de {{month}}</h3><p class=muted>Uso confirmado: <b>{{usage}}</b> de {{count}} registros</p><p class=muted>Aderência confirmada: <b>{{adh}}</b> de {{count}} registros</p><p class=muted>Registros não verificados não são contabilizados como confirmação.</p></section>
+    <section class=panel><div class=section><div><h3>Tempo economizado com AI Guides</h3><p class=muted>Comparativo entre o tempo informado antes e depois do uso do Gemini.</p></div><a class="btn alt" href="{{url_for('produtividade')}}">Registrar resultado</a></div><div class=productivity-grid><div><div class=donut style="--saved:{{saved_pct}}%"><div class=donut-center><strong>{{saved_hours}}h</strong><span>economizadas</span></div></div><div class=legend-line><span class=legend-swatch style="background:#91d500"></span>Tempo economizado</div><div class=legend-line><span class=legend-swatch style="background:#7100a8"></span>Tempo utilizado após AI Guides</div></div><div><div class=metric-row><span>Tempo antes do AI Guides</span><strong>{{before_hours}}h</strong></div><div class=metric-row><span>Tempo após AI Guides</span><strong>{{after_hours}}h</strong></div><div class=metric-row><span>Economia registrada</span><strong>{{saved_hours}}h</strong></div><p class=muted style="font-size:11px;margin-top:12px">Cálculo baseado em {{gain_count}} comparação(ões) cadastrada(s). Sem registros, os indicadores permanecem zerados.</p></div></div></section><section class=panel><h3>Resumo de {{month}}</h3><p class=muted>Uso confirmado: <b>{{usage}}</b> de {{count}} registros</p><p class=muted>Aderência confirmada: <b>{{adh}}</b> de {{count}} registros</p><p class=muted>Registros não verificados não são contabilizados como confirmação.</p></section>
     <div class=grid><section class=panel><div class=section style="margin:0 0 15px"><h3 style="margin:0">Adoção por GP</h3><span class=pill>Último registro</span></div><div class=adoption-list>{% for item in adoption %}<div class=adoption-row><span class=adoption-label>{{item.name}}</span><div class=adoption-track><div class="adoption-fill {{item.kind}}" style="width:{{item.value}}%"></div></div><span class=adoption-status>{{item.status}}</span></div>{% else %}<div class=empty>Os indicadores aparecerão após os primeiros monitoramentos.</div>{% endfor %}</div><p class=muted style="font-size:10px;margin-top:16px"><span class=legend-dot style="background:#9AD952"></span>Utilizando <span class=legend-dot style="background:#a96ac6;margin-left:12px"></span>Parcialmente <span class=legend-dot style="background:#c9c2cd;margin-left:12px"></span>Não utiliza / sem confirmação</p></section><section class=panel><h3>Evolução mensal</h3><p class=muted>Registros de uso confirmado por mês</p><div class=trend-grid>{% for t in trend %}<div class=trend-col><b style="font-size:11px">{{t.count}}</b><div class=trend-bar style="height:{{t.height}}%"></div><small>{{t.month}}</small></div>{% else %}<div class=empty>Sem dados históricos suficientes.</div>{% endfor %}</div></section></div>
     <section class=panel><h3>Últimos monitoramentos</h3>{% if recent %}<table><tr><th>GP</th><th>Data</th><th>Mês</th><th>Uso</th><th></th></tr>{% for m in recent %}<tr><td>{{m.gp.name}}</td><td>{{m.data.strftime('%d/%m/%Y')}}</td><td>{{m.mes}}</td><td>{{m.utilizacao}}</td><td><a class=back href="{{url_for('detalhe',mid=m.id)}}">Abrir →</a></td></tr>{% endfor %}</table>{% else %}<div class=empty>Nenhum monitoramento registrado ainda.</div>{% endif %}</section>"""
     adoption=[]
@@ -133,7 +167,10 @@ def home():
     last_months=list(monthly.items())[-6:]
     max_count=max([v for _,v in last_months] or [1])
     for label,count_value in last_months: trend.append({"month":label,"count":count_value,"height":max(5,int(count_value/max_count*100))})
-    return page("Visão geral",body,n=GP.query.filter_by(active=True).count(),distinct=len({m.gp_id for m in rows if m.reuniao=="Realizado"}),projects=Projeto.query.count(),actions=Feedback.query.filter(Feedback.status.in_(["Pendente","Em andamento"])).count(),month=month,usage=sum(m.utilizacao=="Sim" for m in rows),adh=sum(m.aderencia=="Sim" for m in rows),count=len(rows),recent=Monitoramento.query.order_by(Monitoramento.data.desc()).limit(7).all(),adoption=adoption,trend=trend)
+    gains=GanhoProdutividade.query.all()
+    before_total=sum(x.minutos_antes for x in gains); after_total=sum(x.minutos_depois for x in gains); saved_total=max(0,before_total-after_total)
+    saved_pct=round(saved_total/before_total*100) if before_total else 0
+    return page("Visão geral",body,before_hours=round(before_total/60,1),after_hours=round(after_total/60,1),saved_hours=round(saved_total/60,1),saved_pct=saved_pct,gain_count=len(gains),n=GP.query.filter_by(active=True).count(),distinct=len({m.gp_id for m in rows if m.reuniao=="Realizado"}),projects=Projeto.query.count(),actions=Feedback.query.filter(Feedback.status.in_(["Pendente","Em andamento"])).count(),month=month,usage=sum(m.utilizacao=="Sim" for m in rows),adh=sum(m.aderencia=="Sim" for m in rows),count=len(rows),recent=Monitoramento.query.order_by(Monitoramento.data.desc()).limit(7).all(),adoption=adoption,trend=trend)
 
 @app.route("/gps")
 @auth
@@ -209,6 +246,25 @@ def indicadores():
     rows=Monitoramento.query.order_by(Monitoramento.data.desc()).all(); projects=Projeto.query.all()
     body="""<div class=section><div><h2>Indicadores de adoção</h2><p class=muted>Consolidação dos registros; não representa avaliação de desempenho individual.</p></div></div><div class=stats><div class=stat><span>Monitoramentos</span><strong>{{rows|length}}</strong><small>Todos os períodos</small></div><div class=stat><span>Projetos apresentados</span><strong>{{projects|length}}</strong><small>Evidências demonstradas</small></div><div class=stat><span>Uso confirmado</span><strong>{{rows|selectattr('utilizacao','equalto','Sim')|list|length}}</strong><small>Registros marcados Sim</small></div><div class=stat><span>Aderência confirmada</span><strong>{{rows|selectattr('aderencia','equalto','Sim')|list|length}}</strong><small>Registros marcados Sim</small></div></div><section class=panel><h2>Projetos apresentados</h2>{% if projects %}<table><tr><th>Projeto</th><th>GP</th><th>Mês</th><th>Conversa Gemini</th><th>Aplicação</th></tr>{% for p in projects %}<tr><td>{{p.nome}}</td><td>{{p.monitoramento.gp.name}}</td><td>{{p.monitoramento.mes}}</td><td>{{p.conversa}}</td><td>{{p.aplicacao}}</td></tr>{% endfor %}</table>{% else %}<div class=empty>Os projetos aparecerão aqui quando forem registrados.</div>{% endif %}</section>"""
     return page("Indicadores",body,rows=rows,projects=projects)
+@app.route("/produtividade",methods=["GET","POST"])
+@auth
+def produtividade():
+    gps=GP.query.filter_by(active=True).order_by(GP.name).all()
+    if request.method=="POST":
+        atividade=request.form.get("atividade","").strip()
+        before=int(request.form.get("minutos_antes","0")); after=int(request.form.get("minutos_depois","0"))
+        if not atividade or before<=0 or after<0 or after>before:
+            flash("Confira os dados: o tempo após deve ser menor ou igual ao tempo antes.","error")
+        else:
+            gp_id=request.form.get("gp_id")
+            item=GanhoProdutividade(atividade=atividade,minutos_antes=before,minutos_depois=after,data=datetime.strptime(request.form.get("data"),"%Y-%m-%d").date(),gp_id=int(gp_id) if gp_id else None,observacao=request.form.get("observacao",""))
+            db.session.add(item); db.session.commit(); flash("Comparação de produtividade registrada.","success"); return redirect(url_for("produtividade"))
+    items=GanhoProdutividade.query.order_by(GanhoProdutividade.data.desc(),GanhoProdutividade.id.desc()).all()
+    before_total=sum(x.minutos_antes for x in items); after_total=sum(x.minutos_depois for x in items); saved_total=max(0,before_total-after_total)
+    pct=round(saved_total/before_total*100) if before_total else 0
+    body="""<section class=panel><h2>Resultados de produtividade</h2><p class=muted>Registre o tempo médio gasto em uma atividade antes e depois do AI Guides. Use a mesma unidade (minutos) e compare tarefas equivalentes.</p><form method=post class=form><input type=hidden name=csrf_token value="{{csrf_token()}}"><div class=fields><div class=full><label>Atividade *</label><input name=atividade placeholder="Ex.: elaboração do status report" required></div><div><label>Tempo antes (minutos) *</label><input type=number name=minutos_antes min=1 required placeholder="Ex.: 90"></div><div><label>Tempo depois (minutos) *</label><input type=number name=minutos_depois min=0 required placeholder="Ex.: 30"></div><div><label>GP (opcional)</label><select name=gp_id><option value="">Não vincular a um GP</option>{% for g in gps %}<option value="{{g.id}}">{{g.name}}</option>{% endfor %}</select></div><div><label>Data da medição</label><input type=date name=data value="{{today}}" required></div><div class=full><label>Observação / fonte da estimativa</label><textarea name=observacao rows=2 placeholder="Ex.: média de três entregas semelhantes"></textarea></div></div><p class=actions><button class=btn>Salvar comparação</button></p></form></section><section class=panel><h3>Resumo consolidado</h3><div class=productivity-grid><div><div class=donut style="--saved:{{pct}}%"><div class=donut-center><strong>{{saved_hours}}h</strong><span>economizadas</span></div></div><div class=legend-line><span class=legend-swatch style="background:#91d500"></span>Tempo economizado</div><div class=legend-line><span class=legend-swatch style="background:#7100a8"></span>Tempo após AI Guides</div></div><div><div class=metric-row><span>Antes</span><strong>{{before_hours}}h</strong></div><div class=metric-row><span>Depois</span><strong>{{after_hours}}h</strong></div><div class=metric-row><span>Economia</span><strong>{{saved_hours}}h</strong></div><div class=metric-row><span>Redução do tempo</span><strong>{{pct}}%</strong></div></div></div></section><section class=panel><h3>Comparações cadastradas</h3>{% if items %}<table><tr><th>Atividade</th><th>GP</th><th>Antes</th><th>Depois</th><th>Economia</th><th>Data</th></tr>{% for x in items %}<tr><td>{{x.atividade}}</td><td>{{x.gp.name if x.gp else 'Geral'}}</td><td>{{x.minutos_antes}} min</td><td>{{x.minutos_depois}} min</td><td><b>{{x.minutos_antes-x.minutos_depois}} min</b></td><td>{{x.data.strftime('%d/%m/%Y')}}</td></tr>{% endfor %}</table>{% else %}<div class=empty>Cadastre a primeira comparação para começar a visualizar os ganhos.</div>{% endif %}</section>"""
+    return page("Produtividade",body,gps=gps,items=items,today=date.today().isoformat(),before_hours=round(before_total/60,1),after_hours=round(after_total/60,1),saved_hours=round(saved_total/60,1),pct=pct)
+
 @app.route("/health")
 def health(): return {"status":"ok"}
 

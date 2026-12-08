@@ -102,10 +102,10 @@ BASE = """
 .side{background:linear-gradient(160deg,#17131b 0%,#281333 58%,#351342 100%);color:#f7f3fa;border-right:1px solid #452552;box-shadow:5px 0 22px #17101d18;padding:24px 16px;position:relative}
 .side:before{content:"";position:absolute;left:0;top:0;width:4px;height:100%;background:linear-gradient(180deg,#91d500,#660099 65%,transparent)}
 .brand{margin:2px 5px 36px}
-.brand-logo-img{width:112px;max-width:112px;height:auto;margin:0 0 15px;background:transparent;padding:0;border:0;border-radius:0}
-.brand small{color:#cdbbd6;font-size:9px;letter-spacing:1.3px;line-height:1.6}
+.brand-logo-img{width:86px;max-width:86px;height:auto;margin:0 0 13px;background:transparent;padding:0;border:0;border-radius:0}
+.brand small{color:#fff;font-size:9px;letter-spacing:1.3px;line-height:1.65;font-weight:800}
 .side nav{gap:7px;margin-top:0}
-.side nav a{display:flex;align-items:center;min-height:44px;padding:11px 13px;border:1px solid transparent;border-radius:8px;color:#e9e1ed;font-size:14px;font-weight:550;letter-spacing:.1px}
+.side nav a{display:flex;align-items:center;min-height:44px;padding:11px 13px;border:1px solid transparent;border-radius:8px;color:#fff;font-size:14px;font-weight:600;letter-spacing:.1px}
 .side nav a:hover{background:#ffffff12;color:#fff;border-color:#ffffff16;box-shadow:none;transform:none}
 .user{color:#cdbbd6;border-top:1px solid #ffffff20}
 .user a{color:#a4df38}
@@ -121,8 +121,37 @@ BASE = """
 .legend-line{display:flex;align-items:center;gap:8px;font-size:12px;color:#62586a;margin:8px 0}
 .legend-swatch{width:10px;height:10px;border-radius:3px;display:inline-block}
 @media(max-width:800px){.productivity-grid{grid-template-columns:1fr}.donut{width:160px;height:160px}.donut:after{width:106px;height:106px}}
+
+
+/* Ajustes de legibilidade e formulários */
+.side .brand small{color:#fff!important}
+.side nav a{color:#fff!important}
+.side nav a.active{background:#ffffff16;border-color:#ffffff20;color:#fff;box-shadow:inset 3px 0 0 #91d500}
+.side nav a.active:hover{background:#ffffff1c;transform:none}
+.brand-logo-img{width:86px!important;max-width:86px!important}
+.form-page{max-width:980px}
+.form-page>.back{font-size:12px;margin:0 0 16px;color:#7100a8}
+.monitor-form{max-width:920px;margin:0;background:#fff;border:1px solid #e8e0ec;border-radius:18px;padding:0;overflow:hidden;box-shadow:0 12px 34px #2813330d}
+.form-heading{padding:26px 30px 23px;background:linear-gradient(110deg,#fbf8fc,#f4edf8);border-bottom:1px solid #eee6f1}
+.form-heading h2{font-size:23px;margin:8px 0 6px;color:#29232f}
+.form-heading p,.form-section-title p{margin:0;color:#817887;font-size:12px;line-height:1.6}
+.form-section{padding:23px 30px 25px;border-bottom:1px solid #f0ebf2}
+.form-section.last{border-bottom:0}
+.form-section-title{display:flex;align-items:flex-start;gap:12px;margin-bottom:15px}
+.section-number{display:grid;place-items:center;flex:0 0 30px;height:30px;border-radius:9px;background:#f1e8f5;color:#7100a8;font-size:11px;font-weight:800}
+.form-section-title h3{margin:1px 0 4px;font-size:15px;color:#33263a}
+.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}
+.field label{margin:9px 0 7px;color:#4a4050;font-size:12px;font-weight:700}
+.field label b{color:#7100a8}
+.monitor-form input,.monitor-form select,.monitor-form textarea{min-height:43px;border:1px solid #ded5e4;border-radius:9px;padding:11px 12px;background:#fdfcfe;color:#302837;transition:border-color .15s,box-shadow .15s}
+.monitor-form input:focus,.monitor-form select:focus,.monitor-form textarea:focus{outline:none;border-color:#8c35ad;box-shadow:0 0 0 3px #7100a814;background:#fff}
+.monitor-form textarea{resize:vertical;min-height:105px}
+.form-actions{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding:18px 30px;background:#fbf9fc;border-top:1px solid #eee8f1}
+.form-actions .btn{min-width:145px;text-align:center;padding:12px 17px}
+.form-actions .btn.alt{background:#f0ebf3;color:#594967;box-shadow:none}
+@media(max-width:700px){.form-heading{padding:22px 19px}.form-section{padding:20px 19px}.fields{grid-template-columns:1fr}.form-actions{padding:16px 19px;flex-wrap:wrap}.form-actions .btn{flex:1}}
 </style>
-{% if session.get('user') %}<div class=shell><aside class=side><div class=brand><img src="{{url_for('brand_logo')}}" alt="IPNET by Vivo" class=brand-logo-img><small>AI GUIDES · MONITORAMENTO PMO</small></div><nav><a href="{{url_for('home')}}">Visão geral</a><a href="{{url_for('gps')}}">GPs</a><a href="{{url_for('monitoramentos')}}">Monitoramentos</a><a href="{{url_for('indicadores')}}">Indicadores</a><a href="{{url_for('produtividade')}}">Produtividade</a></nav><div class=user>{{session.get('user')}} · {{session.get('label')}}<br><a href="{{url_for('logout')}}">Sair</a></div></aside><main class=main><div class=top><div><span class=eyebrow>PMO · ADOÇÃO E ADERÊNCIA</span><h1>{{title}}</h1></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}<footer>AI Guides · Monitoramento PMO · Ambiente interno</footer></main></div>{% else %}{% block public %}{% endblock %}{% endif %}</html>
+{% if session.get('user') %}<div class=shell><aside class=side><div class=brand><img src="{{url_for('brand_logo')}}" alt="IPNET by Vivo" class=brand-logo-img><small>AI GUIDES · MONITORAMENTO PMO</small></div><nav><a class="{{ 'active' if request.endpoint == 'home' else '' }}" href="{{url_for('home')}}">Visão geral</a><a class="{{ 'active' if request.endpoint in ['gps','gps_detalhe'] else '' }}" href="{{url_for('gps')}}">GPs</a><a class="{{ 'active' if request.endpoint in ['monitoramentos','novo','detalhe','projeto_novo','feedback'] else '' }}" href="{{url_for('monitoramentos')}}">Monitoramentos</a><a class="{{ 'active' if request.endpoint == 'indicadores' else '' }}" href="{{url_for('indicadores')}}">Indicadores</a><a class="{{ 'active' if request.endpoint == 'produtividade' else '' }}" href="{{url_for('produtividade')}}">Produtividade</a></nav><div class=user>{{session.get('user')}} · {{session.get('label')}}<br><a href="{{url_for('logout')}}">Sair</a></div></aside><main class=main><div class=top><div><span class=eyebrow>PMO · ADOÇÃO E ADERÊNCIA</span><h1>{{title}}</h1></div><a class=btn href="{{url_for('novo')}}">＋ Novo monitoramento</a></div>{% with msgs=get_flashed_messages(with_categories=true) %}{% for cat,msg in msgs %}<div class="flash {{cat}}">{{msg}}</div>{% endfor %}{% endwith %}{% block content %}{% endblock %}<footer>AI Guides · Monitoramento PMO · Ambiente interno</footer></main></div>{% else %}{% block public %}{% endblock %}{% endif %}</html>
 """
 def page(title, body, **ctx):
     return render_template_string(BASE.replace("{% block content %}{% endblock %}", body).replace("{% block public %}{% endblock %}", ""), title=title, **ctx)
@@ -199,7 +228,7 @@ def novo():
         d=datetime.strptime(request.form["data"],"%Y-%m-%d").date(); mes=request.form.get("mes") or d.strftime("%m/%Y")
         m=Monitoramento(gp_id=int(request.form["gp_id"]),data=d,mes=mes,reuniao=request.form["reuniao"],utilizacao=request.form["utilizacao"],aderencia=request.form["aderencia"],observacoes=request.form.get("observacoes",""))
         db.session.add(m); db.session.commit(); flash("Monitoramento criado. Inclua os projetos apresentados e o feedback."); return redirect(url_for("detalhe",mid=m.id))
-    body="""<form method=post class=form><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><span class=eyebrow>REGISTRO MENSAL</span><h2>Novo monitoramento</h2><div class=fields><div><label>GP *</label><select name=gp_id required>{% for g in gps %}<option value={{g.id}}>{{g.name}}</option>{% endfor %}</select></div><div><label>Data *</label><input type=date name=data required value="{{today}}"></div><div><label>Mês de referência *</label><input name=mes placeholder="Ex.: 12/2026" value="{{month}}" required></div><div><label>Status da reunião</label><select name=reuniao>{% for x in ['Realizado','Agendado','Reagendado','Não realizado'] %}<option>{{x}}</option>{% endfor %}</select></div><div><label>Está utilizando AI Guides?</label><select name=utilizacao>{% for x in ['A verificar','Sim','Parcialmente','Não'] %}<option>{{x}}</option>{% endfor %}</select></div><div><label>Segue o fluxo padrão?</label><select name=aderencia>{% for x in ['A verificar','Sim','Parcialmente','Não','Não foi possível verificar'] %}<option>{{x}}</option>{% endfor %}</select></div><div class=full><label>Observações gerais do PMO</label><textarea name=observacoes rows=4></textarea></div></div><p class=actions><a class="btn alt" href="{{url_for('monitoramentos')}}">Cancelar</a><button class=btn>Salvar e continuar</button></p></form>"""
+    body="""<div class=form-page><a class=back href="{{url_for('monitoramentos')}}">← Voltar para monitoramentos</a><form method=post class="form monitor-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><div class=form-heading><span class=eyebrow>REGISTRO MENSAL · PMO</span><h2>Novo monitoramento</h2><p>Registre o acompanhamento do GP e a utilização dos AI Guides neste período.</p></div><div class=form-section><div class=form-section-title><span class=section-number>01</span><div><h3>Identificação</h3><p>Selecione o gerente de projetos e o período do acompanhamento.</p></div></div><div class=fields><div class=field><label>Gerente de projetos <b>*</b></label><select name=gp_id required>{% for g in gps %}<option value={{g.id}}>{{g.name}}</option>{% endfor %}</select></div><div class=field><label>Data do acompanhamento <b>*</b></label><input type=date name=data required value="{{today}}"></div><div class=field><label>Mês de referência <b>*</b></label><input name=mes placeholder="Ex.: 12/2026" value="{{month}}" required></div><div class=field><label>Status da reunião</label><select name=reuniao>{% for x in ['Realizado','Agendado','Reagendado','Não realizado'] %}<option>{{x}}</option>{% endfor %}</select></div></div></div><div class=form-section><div class=form-section-title><span class=section-number>02</span><div><h3>Adoção e aderência</h3><p>Indique como está a utilização dos guias e o alinhamento ao fluxo padrão.</p></div></div><div class=fields><div class=field><label>Está utilizando AI Guides?</label><select name=utilizacao>{% for x in ['A verificar','Sim','Parcialmente','Não'] %}<option>{{x}}</option>{% endfor %}</select></div><div class=field><label>Segue o fluxo padrão?</label><select name=aderencia>{% for x in ['A verificar','Sim','Parcialmente','Não','Não foi possível verificar'] %}<option>{{x}}</option>{% endfor %}</select></div></div></div><div class="form-section last"><div class=form-section-title><span class=section-number>03</span><div><h3>Observações</h3><p>Inclua pontos relevantes identificados pelo PMO durante o acompanhamento.</p></div></div><div class=field><label>Observações gerais</label><textarea name=observacoes rows=4 placeholder="Descreva feedbacks, dificuldades ou próximos passos..."></textarea></div></div><div class=form-actions><a class="btn alt" href="{{url_for('monitoramentos')}}">Cancelar</a><button class=btn type=submit>Salvar e continuar →</button></div></form></div>"""
     return page("Novo monitoramento",body,gps=gps,today=date.today().isoformat(),month=date.today().strftime("%m/%Y"))
 
 @app.route("/monitoramentos/<int:mid>")
